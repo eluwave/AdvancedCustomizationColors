@@ -130,7 +130,14 @@ for f in (out/'stage').rglob('*.uasset'):
  if f.stem=='WBP_CustomizeSubItem':
   assert all(offsets(i)['Right']==offsets(i)['Bottom']==24 for i in (78,87))
   assert all(offsets(i)['Right']==offsets(i)['Bottom']==22 for i in (80,89))
- if f.stem in ('WBP_CustomizeWidget','WBP_CoordinateWidget'):
+ if f.stem=='WBP_CustomizeWidget':
+  assert offsets(51)=={'Right':328,'Bottom':88}
+  assert next(z['Value'] for z in exports[50]['Data'] if z['Name']=='Content')==32
+  assert exports[31]['ObjectName']=='Height'
+  assert all(offsets(i)['Bottom']==616 for i in (43,49))
+  assert all(offsets(i)['Bottom']==800 for i in (40,46))
+  assert not any(z['Name']=='RenderTransform' for z in exports[21]['Data'])
+ if f.stem=='WBP_CoordinateWidget':
   cdo=next(e for e in exports if e['ObjectName']=='Default__'+f.stem+'_C')
   tr=next(z['Value'] for z in cdo['Data'] if z['Name']=='RenderTransform')
   scale=next(z['Value'][0]['Value'] for z in tr if z['Name']=='Scale')

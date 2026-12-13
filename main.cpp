@@ -58,12 +58,31 @@ namespace eye {
             if (uid==gameName(row.uid,0)) return &row;
         return nullptr;
     }
+    // Called on the game thread only for the two added rows. Query again
+    // when the page is rebuilt so language changes need no mod reload.
+    const Labels& currentLabels() {
+        static UObject* library{};
+        if (!library) library=UObjectGlobals::StaticFindObject<UObject*>(nullptr,nullptr,
+            STR("/Script/Engine.Default__KismetInternationalizationLibrary"));
+        if (!library) return translations[0];
+        auto* fn=library->GetFunctionByNameInChain(STR("GetCurrentLanguage"));
+        if (!fn) fn=library->GetFunctionByNameInChain(STR("GetCurrentCulture"));
+        if (!fn) return translations[0];
+        struct { wchar_t* data; int count,capacity; } value{};
+        library->ProcessEvent(fn,&value);
+        const auto& labels=value.data && value.count>1 && value.count<=value.capacity && value.count<=64
+            ? resolve({value.data,size_t(value.count-1)}) : translations[0];
+        // Release the returned FString with the Steam 1.9.0 game allocator.
+        if (value.data) native<void (*)(void*)>(0xfa44c0)(value.data);
+        return labels;
+    }
     void* label(const void* symbol,void* out,void* row) {
         const auto* spec=identify(row);
         if (!spec)
             return native<void* (*)(const void*,void*)>(0x576e20)(symbol,out);
-        const auto n=int(std::wcslen(spec->label))+1;
-        const Text text{spec->label,n,n};
+        const auto* localized=currentLabels().*(spec->label);
+        const auto n=int(std::wcslen(localized))+1;
+        const Text text{localized,n,n};
         return native<void* (*)(void*,const Text*)>(0x2108490)(out,&text);
     }
     const Entries* lookup(void* part,void*,void* row) {
@@ -83,7 +102,7 @@ namespace eye {
     public:
         Mod() {
             ModName=STR("AdvancedCustomizationColors");
-            ModVersion=STR("3.0.0");
+            ModVersion=STR("3.0.2");
             ModAuthors=STR("eluwave");
             ModDescription=STR("Expanded color palettes, live previews and NPC hair and face colors.");
         }

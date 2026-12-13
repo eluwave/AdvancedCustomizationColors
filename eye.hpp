@@ -1,4 +1,5 @@
 #pragma once
+#include "localization.hpp"
 #include <cstdint>
 #include <cstddef>
 namespace eye {
@@ -12,10 +13,10 @@ namespace eye {
     struct Entries { const Entry* data; int count,capacity; };
     static_assert(sizeof(Entry)==40 && offsetof(Entry,palette)==24 && sizeof(Entries)==16);
 
-    struct Row { const char* uid; const char* palette; const wchar_t* label; int category,part; };
+    struct Row { const char* uid; const char* palette; const wchar_t* Labels::*label; int category,part; };
     inline constexpr Row rows[]={
-        {"ACC_EyeMakeupColor","EyeMakeup00",L"Eye Makeup",6,6},
-        {"ACC_EyeWhitesColor","EyeWhites00",L"Eye Whites",6,7},
+        {"ACC_EyeMakeupColor","EyeMakeup00",&Labels::makeup,6,6},
+        {"ACC_EyeWhitesColor","EyeWhites00",&Labels::whites,6,7},
     };
 
     // The game's row builder copies this view immediately. Restrict its search

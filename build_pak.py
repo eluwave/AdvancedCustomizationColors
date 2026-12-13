@@ -126,9 +126,10 @@ def asset(rel, edits=None, stock=False):
 for path in ('Asset/MeshVisualCustomize/MeshVisualCustomizeData','GameEvent/Character/Mob/MOB045/AVC_MOB045','UI/Actor/Customize/DA_AvatarCustomize'):
     asset(path)
 custom='UI/Widget/Customize/'
-transform=[(-250,0,1),(-150,0,1),(.7,1,2)]
-asset(custom+'WBP_CustomizeWidget',[([22],transform),([40,46],[(1200,800,1)]),([43,49],[(1000,616,1)])])
-asset('UI/Widget/Coordinate/WBP_CoordinateWidget',[([11],transform),([36],[(1200,796,1)]),([38],[(80,32,1)]),([59,60,96,97],[(.7,1,2)])])
+# Stock layout already has the desired scale and list sizes. ACC 2.1
+# moved the height panel offscreen and gave it a negative width.
+asset(custom+'WBP_CustomizeWidget',stock=True)
+asset('UI/Widget/Coordinate/WBP_CoordinateWidget',[([11],[(-250,0,1),(-150,0,1),(.7,1,2)]),([36],[(1200,796,1)]),([38],[(80,32,1)]),([59,60,96,97],[(.7,1,2)])])
 # 690 wide, 27 x 24 cells, ~21 units each side; 12 rows and 16 above/below.
 asset(custom+'Parts/WBP_CustomizeCollectionItem',[
     ([104,116],[(19,20,2),(18,16,1)]),

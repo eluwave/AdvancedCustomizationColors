@@ -15,6 +15,18 @@ static bool mock(void* platform,const wchar_t* path,unsigned order,const wchar_t
     return true;
 }
 int wmain(int argc,wchar_t** argv) {
+    static_assert(std::size(eye::translations)==11);
+    for (const auto& t:eye::translations) {
+        assert(&eye::resolve(t.language)==&t);
+        assert(*(t.*eye::rows[0].label) && *(t.*eye::rows[1].label));
+    }
+    assert(std::wstring_view(eye::resolve(L"ru_RU").*eye::rows[0].label)==L"Макияж глаз");
+    assert(std::wstring_view(eye::resolve(L"ja-JP").*eye::rows[1].label)==L"白目");
+    assert(eye::resolve(L"PT-br").language==L"pt");
+    assert(eye::resolve(L"zh_TW").language==L"zh-hant");
+    assert(eye::resolve(L"zh-Hans-HK").language==L"zh-hans");
+    assert(eye::resolve(L"zh-Hant-TW").language==L"zh-hant");
+    assert(eye::resolve(L"").language==L"en" && eye::resolve(L"xx").language==L"en");
     auto root=fs::temp_directory_path()/(L"Colors mount test "+std::to_wstring(GetCurrentProcessId()));
     assert(fs::create_directory(root));
     fs::create_directory(root/"Paks");

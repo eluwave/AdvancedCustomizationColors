@@ -1,4 +1,4 @@
-# AdvancedCustomizationColors 3.0.0
+# AdvancedCustomizationColors 3.0.2
 
 Requires **SAO: Fatal Bullet** (Steam 1.9.0) and Fatal Bullet UE4SS build 17e30d5c.
 

@@ -1,3 +1,11 @@
+# AdvancedCustomizationColors 3.0.2
+
+- Restored the character height display in the customization menu.
+
+# AdvancedCustomizationColors 3.0.1
+
+- Eye Makeup and Eye Whites now follow the game interface language in all 11 supported languages. Unsupported languages fall back to English.
+
 # AdvancedCustomizationColors 3.0.0
 
 Changes since Nexus Mods 2.1:
