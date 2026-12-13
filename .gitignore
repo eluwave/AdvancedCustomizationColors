@@ -1,0 +1,13 @@
+build/
+dist/
+__pycache__/
+release_key.hpp
+*.dmp
+*.log
+*.pak
+*.sig
+*.acc
+*.zip
+*.dll
+*.uasset
+*.uexp
