@@ -15,7 +15,7 @@ namespace colorpak {
     constexpr auto singleton=0x4cb0228, table=0x42bdcc0, mount=0x2b3e820;
     constexpr wchar_t filename[]=L"zAdvancedCustomizationColors_99_P.pak";
     using Mount=bool(*)(void*,const wchar_t*,std::uint32_t,const wchar_t*);
-    enum class Status { Waiting, Incompatible, Missing, Rejected, Mounted };
+    enum class Status { Waiting, Ready, Incompatible, Missing, Rejected, Mounted };
 
     inline bool matches(const unsigned char* exe) {
         constexpr unsigned char target[]={0xe9,0x1b,0xd6,0xdf,0x0a};
@@ -46,7 +46,23 @@ namespace colorpak {
         // UE adds the _99_P patch bonus itself; 5 outranks normal roots 1-4.
         return fn(platform,path.c_str(),5,nullptr)?Status::Mounted:Status::Rejected;
     }
-    inline Status attempt(unsigned char* exe,const fs::path& dll) {
+    struct ArchiveList {
+        void* platform{};
+        void* data{};
+        int count{};
+        bool operator==(const ArchiveList&) const = default;
+    };
+    // Do not enter Mount while the base PAK list is still being populated.
+    struct StartupGate {
+        ArchiveList last{};
+        ULONGLONG since{};
+        bool ready(ArchiveList current, ULONGLONG now) {
+            if (current!=last) {last=current; since=now;}
+            return current.platform && current.data && current.count>0 && now-since>=150;
+        }
+    };
+    inline Status probe(unsigned char* exe, ArchiveList& list) {
+        list={};
         if(!matches(exe)) return Status::Incompatible;
         auto platform=advanced::field<void*>(exe,singleton);
         if(!platform) return Status::Waiting;
@@ -56,8 +72,18 @@ namespace colorpak {
            reinterpret_cast<uintptr_t>(platform)+0x20>reinterpret_cast<uintptr_t>(region.BaseAddress)+region.RegionSize ||
            advanced::field<void*>(platform,0)!=exe+table) return Status::Incompatible;
         // Wait until the lower platform and base archive list are initialized.
-        if(!advanced::field<void*>(platform,8) || !advanced::field<void*>(platform,16) ||
-           advanced::field<int>(platform,24)<1) return Status::Waiting;
-        return attach(platform,reinterpret_cast<Mount>(exe+mount),dll);
+        auto data=advanced::field<void*>(platform,16);
+        auto count=advanced::field<int>(platform,24);
+        if(!advanced::field<void*>(platform,8) || !data || count<1 ||
+           count>advanced::field<int>(platform,28)) return Status::Waiting;
+        list={platform,data,count};
+        return Status::Ready;
+    }
+    inline Status attempt(unsigned char* exe,const fs::path& dll,const ArchiveList* expected=nullptr) {
+        ArchiveList list{};
+        auto result=probe(exe,list);
+        if(result!=Status::Ready) return result;
+        if(expected && *expected!=list) return Status::Waiting;
+        return attach(list.platform,reinterpret_cast<Mount>(exe+mount),dll);
     }
 }

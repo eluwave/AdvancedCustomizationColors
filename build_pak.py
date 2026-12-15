@@ -58,11 +58,21 @@ def live_preview(h,x):
     # SetIntParameter = 32 VM bytes; owner notification = 41.
     end=1581+32+41
     assert graph[:5]==struct.pack('<Bi',0x4c,1581)
-    struct.pack_into('<i',graph,1,end)
-    # Enter updates the persistent index above, then returns without closing.
+    # The grid caches CheckedState independently of the preview. Run the
+    # old-mark clear on the persistent frame BEFORE overwriting property 37,
+    # then check the delegate's actual index. Do not select or rebuild items.
+    def mark(index,state):
+        invoke=struct.pack('<BqBiBiBBB',0x1b,492,0,index,0x1d,0,0x24,state,0x16)
+        return struct.pack('<BBiii',0x19,1,3,30,0)+invoke
+    clear=mark(37,0)
+    assert len(clear)==36
+    graph[-3:-3]=clear
+    struct.pack_into('<i',graph,1,end+52)
     assert decided[-8:]==struct.pack('<iBBBB',620,0x16,4,11,0x53)
-    struct.pack_into('<i',decided,len(decided)-8,end)
-    edits={45:(1584+73,graph),61:(58+41,selected),65:(76,decided),76:(207+32,create)}
+    dispatch=struct.pack('<BqBiB',0x1b,207,0x1d,620,0x16)
+    assert decided[-18:-3]==dispatch
+    decided=dispatch[:10]+struct.pack('<iB',end,0x16)+decided[:-18]+mark(64,1)+decided[-3:]
+    edits={45:(1584+73+52,graph),61:(58+41,selected),65:(76+52,decided),76:(207+32,create)}
     changes=[]
     for index,(vm,body) in edits.items():
         n,pos=struct.unpack_from('<qq',h,table+(index-1)*104+28)
@@ -71,10 +81,11 @@ def live_preview(h,x):
         start=pos-len(h)
         x[start+24:start+n-12]=body
     growth={i:len(body)+36-n for pos,i,n,body in changes}
-    assert growth=={45:49,61:29,65:0,76:20}
+    assert growth=={45:85,61:29,65:36,76:20}
     # Add the FName and UE4 name hashes, then relocate affected exports.
     name=b'ItemEditModeChangedHandler\0'
     record=struct.pack('<i',len(name))+name+bytes.fromhex('2e 11 ca 11')
+    record+=struct.pack('<i',20)+b'SetItemCheckedState\0'+bytes.fromhex('97 ec 43 26')
     assert struct.unpack_from('<i',h,41)[0]==491 and name not in h
     for i in range(count):
         pos=table+i*104+28
@@ -83,7 +94,7 @@ def live_preview(h,x):
         struct.pack_into('<qq',h,pos,n+growth.get(i+1,0),o+len(record)+shift)
     for pos in (24,41,61,69,73,117,165,169,189):
         fmt='<q' if pos==169 else '<i'
-        delta=1 if pos in (41,117) else len(record)
+        delta=2 if pos in (41,117) else len(record)
         if pos==169: delta+=sum(growth.values())
         struct.pack_into(fmt,h,pos,struct.unpack_from(fmt,h,pos)[0]+delta)
     h[12668:12668]=record
@@ -125,6 +136,7 @@ def asset(rel, edits=None, stock=False):
 
 for path in ('Asset/MeshVisualCustomize/MeshVisualCustomizeData','GameEvent/Character/Mob/MOB045/AVC_MOB045','UI/Actor/Customize/DA_AvatarCustomize'):
     asset(path)
+asset('Character/Enemy/HM/EventAvatarEnemy/EAE_UCR034/AVC_EAE_UCR034',stock=True)
 custom='UI/Widget/Customize/'
 # Stock layout already has the desired scale and list sizes. ACC 2.1
 # moved the height panel offscreen and gave it a negative width.
@@ -147,7 +159,7 @@ out=Path('dist/SAOFB/Content/Paks/~mods').resolve()
 out.mkdir(parents=True,exist_ok=True)
 manifest=b/'files.txt'
 files=sorted(stage.rglob('*.*'))
-assert len(files)==16
+assert len(files)==18
 manifest.write_text(''.join(f'"{p}" "../../../{p.relative_to(stage).as_posix()}"\n' for p in files))
 target=out/'zzAdvancedCustomizationColors_99_P.pak'
 subprocess.run([pak,target,'-create='+str(manifest)],check=True)

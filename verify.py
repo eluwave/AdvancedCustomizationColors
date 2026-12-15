@@ -26,8 +26,12 @@ for f in (out/'stage').rglob('*.uasset'):
   from eye import prop
   import copy
   from eye import ROWS
-  assert [r[0] for r in ROWS]==["EyeMakeup","EyeWhites"]
+  assert [r[0] for r in ROWS]==["EyeMakeup","EyeWhites","RightWhites","LeftIris","RightIris","Lashes","Nails"]
   assert len(a['color_patterns'])==323 and len(a['color_palettes'])==18+len(ROWS)
+  for face in prop(a['mesh_type_entries'][1],'meshes')['Value']:
+   memory=prop(face,'customize_entries')['Value'].pop()
+   assert prop(memory,'part')['Value']==12 and not prop(memory,'material_indices')['Value']
+   assert prop(memory,'color_palette_tag')['Value']=='Nails00'
   for key,param,group,source,part,template in reversed(ROWS):
    palette=a['color_palettes'].pop()
    expect=copy.deepcopy(a['color_palettes'][0])
@@ -35,18 +39,23 @@ for f in (out/'stage').rglob('*.uasset'):
    prop(expect,'parameter_names')['Value'][0]['Value']=param
    assert palette==expect
    meshes=prop(a['mesh_type_entries'][group],'meshes')['Value']
+   checked=0
    for mesh in meshes:
+    if group==2 and not prop(mesh,'mesh_name')['Value'].startswith('SKM_AF_BODY_'):
+     continue
     entries=prop(mesh,'customize_entries')['Value']
+    checked+=1
     added=entries.pop()
     expect=copy.deepcopy(entries[source])
     prop(expect,'part')['Value']=part
     prop(expect,'color_palette_tag')['Value']=key+'00'
-    if key=='EyeWhites':
-     slots=prop(added,'material_indices')['Value']
-     assert [slot['Value'] for slot in slots]==[1,2]
-     prop(expect,'material_indices')['Value']=slots
+    slot={'EyeWhites':1,'RightWhites':2,'LeftIris':1,'RightIris':2}.get(key,0)
+    assert [v['Value'] for v in prop(added,'material_indices')['Value']]==[slot]
+    prop(expect,'material_indices')['Value'][0]['Value']=slot
+    prop(expect,'category')['Value']='EVGMeshVisualCustomizeCategory::Makeup'
     assert added==expect
-   print(key,param,len(meshes))
+   assert checked=={1:69,2:105}[group]
+   print(key,param,checked)
   from eye import NPC_MESHES
   for group,(base,count) in enumerate(((70,45),(59,10))):
    meshes=prop(a['mesh_type_entries'][group],'meshes')['Value']
@@ -61,6 +70,12 @@ for f in (out/'stage').rglob('*.uasset'):
      [[0],[3],[1],[2],[0],[0]] if group else [[0],[0]])
    del meshes[base:]
   assert a==old
+ if f.stem=='AVC_EAE_UCR034':
+  original_npc=json.loads((out/'original-AVC_EAE_UCR034.json').read_bytes())['Exports'][0]['Data']
+  from eye import prop
+  npc_hair=next(x for x in original_npc if x['Name']=='m_items')['Value'][0]
+  del prop(npc_hair,'material_override')['Value'][0]['Value'][:2]
+  assert exports[0]['Data']==original_npc
  if f.stem=='DA_AvatarCustomize':
   from eye import prop,ROWS
   pages=exports[0]['Data'][0]['Value']
@@ -71,7 +86,8 @@ for f in (out/'stage').rglob('*.uasset'):
    assert prop(row,'hidden')['Value'] is True
    assert prop(row,'RoleParams')['Value'][0]['Value']==('Makeup' if group else 'HairBase')
    assert prop(row,'MaxValue')['Value']==322
-   assert f'"ACC_{key}Color","{key}00"' in Path('eye.hpp').read_text()
+   assert f'"ACC_{key}Color"' in Path('eye.hpp').read_text()
+   assert f'"{key}00"' in Path('eye.hpp').read_text()
   assert pages==json.loads((out/'original-DA_AvatarCustomize.json').read_bytes())['Exports'][0]['Data'][0]['Value']
  def offsets(index):
   layout=next(z for z in exports[index-1]['Data'] if z['Name']=='LayoutData')
@@ -86,7 +102,16 @@ for f in (out/'stage').rglob('*.uasset'):
    assert call['VirtualFunctionName']=='ExecuteUbergraph_WBP_CustomizeCollectionItem'
    return call['Parameters'][0]['Value']
   graph=exports[44]['ScriptBytecode']
-  assert entry('OnDecided_Event')==graph[0]['PushingAddress']==1654
+  assert entry('OnDecided_Event')==1654
+  assert graph[0]['PushingAddress']==1706
+  decided=exports[64]['ScriptBytecode']
+  assert decided[0]['VirtualFunctionName']=='ExecuteUbergraph_WBP_CustomizeCollectionItem'
+  for statement,index,state in [(graph[-3],37,0),(decided[-3],64,1)]:
+   assert statement['Offset']==30 and statement['ObjectExpression']['Variable']['Old']==3
+   invoke=statement['ContextExpression']
+   assert invoke['VirtualFunctionName']=='SetItemCheckedState'
+   arg,sub,flag=invoke['Parameters']
+   assert arg['Variable']['Old']==index and sub['Value']==0 and flag['Value']==state
   assert 'EX_Return' in graph[-2]['$type']
   assert entry('OnCanceled_Event')==1576 and entry('OnSelectedIndexChanged_Event')==634
   event=exports[60]
@@ -102,12 +127,12 @@ for f in (out/'stage').rglob('*.uasset'):
   # Enter and Open must target the same persistent variable. Back must
   # restore from it, not from the most recently highlighted swatch.
   opening=exports[75]['ScriptBytecode'][0]
-  enter=exports[64]['ScriptBytecode'][0]
+  enter=decided[1]
   browse=exports[60]['ScriptBytecode'][0]
   assert opening['AssignmentExpression']==exports[69]['ScriptBytecode'][5]['Expression']
   assert opening['DestinationProperty']==enter['DestinationProperty']
   assert enter['DestinationProperty']!=browse['DestinationProperty']
-  restore,refresh,jump=graph[-5:-2]
+  restore,refresh,jump=graph[-6:-3]
   assert restore['StackNode']==graph[28]['StackNode']
   assert restore['Parameters'][0]==graph[28]['Parameters'][0]
   assert restore['Parameters'][1]['Variable']==enter['DestinationProperty']

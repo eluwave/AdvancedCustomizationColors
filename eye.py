@@ -5,7 +5,13 @@ from pathlib import Path
 # UID suffix, material vector, mesh group, template entry, new part, UI template
 ROWS=[
     ('EyeMakeup','1_MakeupColorR',1,5,6,'MakeupColor'),
+    # Keep part 7 and its UID for the left side of existing saves.
     ('EyeWhites','4_ColorMaskA',1,5,7,'MakeupColor'),
+    ('RightWhites','4_ColorMaskA',1,5,8,'MakeupColor'),
+    ('LeftIris','3_ColorMaskB',1,5,9,'MakeupColor'),
+    ('RightIris','3_ColorMaskB',1,5,10,'MakeupColor'),
+    ('Lashes','4_ColorMaskA',1,5,11,'MakeupColor'),
+    ('Nails','3_ColorMaskB',2,0,6,'MakeupColor'),
 ]
 
 def prop(row,name):
@@ -89,14 +95,24 @@ def add_npc_meshes(fields, names):
             meshes.append(mesh)
 
 def extend(stage,tool):
-    for stem in ('MeshVisualCustomizeData','DA_AvatarCustomize'):
+    for stem in ('MeshVisualCustomizeData','DA_AvatarCustomize','AVC_EAE_UCR034'):
         file=next(stage.rglob(stem+'.uasset'))
         dump=stage.parent/('original-'+stem+'.json')
         dump.unlink(missing_ok=True)
         subprocess.run([tool,'tojson',file,dump,'VER_UE4_17'],check=True)
         d=json.loads(dump.read_bytes())
         fields={v['Name']:v['Value'] for v in d['Exports'][0]['Data']}
-        for key,param,group,source,part,template in ROWS:
+        if stem=='AVC_EAE_UCR034':
+            # Only the enemy double has explicit brown overrides. Leave
+            # eyebrows, skin, equipment and player hair customization alone.
+            hair=fields['m_items'][0]
+            assert [v['Value'] for v in prop(hair,'item_id')['Value']]==[
+                'EVGAvatarItemGender::Female','EVGAvatarItemCategory::Hair',22,10]
+            entries=prop(hair,'material_override')['Value'][0]['Value']
+            assert [(prop(e,'category')['Value'].split('::')[-1],prop(e,'color_pattern_tag')['Value'])
+                    for e in entries]==[('HairMesh','Hair_Color_010'),('HairBase','Hair_Color_010'),('Skin','None')]
+            del entries[:2]
+        for key,param,group,source,part,template in (() if stem=='AVC_EAE_UCR034' else ROWS):
             tag=key+'00'
             if stem=='MeshVisualCustomizeData':
                 for name in (tag,param):
@@ -107,21 +123,22 @@ def extend(stage,tool):
                 prop(palette,'parameter_names')['Value'][0]['Value']=param
                 palettes.append(palette)
                 meshes=prop(fields['mesh_type_entries'][group],'meshes')['Value']
-                assert len(meshes)==(59 if group else 70)
+                assert len(meshes)=={1:59,2:173}[group]
                 for mesh in meshes:
+                    # Male skin uses different UVs; its blue mask isn't fingernails.
+                    if group==2 and not prop(mesh,'mesh_name')['Value'].startswith('SKM_AF_BODY_'):
+                        continue
                     entries=prop(mesh,'customize_entries')['Value']
                     assert len(entries)==part
                     new=copy.deepcopy(entries[source])
                     prop(new,'part')['Value']=part
                     prop(new,'color_palette_tag')['Value']=tag
-                    if key=='EyeWhites':
-                        # Use both eye material slots, not the skin or iris palette.
-                        indices=prop(new,'material_indices')['Value']
-                        indices.clear()
-                        for idx in (2,3):
-                            slot=copy.deepcopy(prop(entries[idx],'material_indices')['Value'][0])
-                            slot['Name']=str(len(indices))
-                            indices.append(slot)
+                    if group==2:
+                        prop(new,'category')['Value']='EVGMeshVisualCustomizeCategory::Makeup'
+                    # Inherit the actual single-eye slot, not the skin slot.
+                    eye={'EyeWhites':2,'RightWhites':3,'LeftIris':2,'RightIris':3}.get(key)
+                    if eye:
+                        prop(new,'material_indices')['Value']=copy.deepcopy(prop(entries[eye],'material_indices')['Value'])
                     entries.append(new)
             else:
                 uid='ACC_'+key+'Color'
@@ -133,6 +150,15 @@ def extend(stage,tool):
                 prop(row,'hidden')['Value']=True
                 items.append(row)
         if stem=='MeshVisualCustomizeData':
+            # Appearance owns this setting, not a particular outfit.
+            for face in prop(fields['mesh_type_entries'][1],'meshes')['Value']:
+                entries=prop(face,'customize_entries')['Value']
+                assert len(entries)==12
+                memory=copy.deepcopy(entries[6])
+                prop(memory,'part')['Value']=12
+                prop(memory,'material_indices')['Value'].clear()
+                prop(memory,'color_palette_tag')['Value']='Nails00'
+                entries.append(memory)
             add_npc_meshes(fields,d['NameMap'])
         edited=dump.with_name('edited-'+stem+'.json')
         edited.write_text(json.dumps(d),encoding='utf8')

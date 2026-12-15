@@ -34,8 +34,8 @@ foreach ($line in $environment) {
 
 $build = Join-Path $PSScriptRoot 'build'
 $dist = Join-Path $PSScriptRoot 'dist'
-$package = Join-Path $build 'local302/AdvancedCustomizationColors'
-if ($Protected) { $package=Join-Path $build 'release302/AdvancedCustomizationColors' }
+$package = Join-Path $build 'local310/AdvancedCustomizationColors'
+if ($Protected) { $package=Join-Path $build 'release310/AdvancedCustomizationColors' }
 $dlls = Join-Path $package 'dlls'
 New-Item -ItemType Directory -Force $build, $dlls | Out-Null
 
@@ -127,7 +127,7 @@ Copy-Item -LiteralPath (Join-Path $source 'LICENSE') -Destination (Join-Path $pa
 if ($Protected) {
     $files=@(Get-ChildItem $package -File -Recurse)
     if ($files.Count -ne 6 -or ($files.Extension -match '^\.(pak|sig|uasset|uexp|hpp)$')) {throw 'Unexpected protected package contents'}
-    Compress-Archive -Path $package -DestinationPath "$dist/AdvancedCustomizationColors-3.0.2.zip" -Force
+    Compress-Archive -Path $package -DestinationPath "$dist/AdvancedCustomizationColors-3.1.0.zip" -Force
     return
 }
 $pakFolder=Join-Path $package 'Paks'
@@ -136,4 +136,4 @@ foreach($ext in 'pak','sig'){
     Copy-Item -LiteralPath "$dist/SAOFB/Content/Paks/~mods/zzAdvancedCustomizationColors_99_P.$ext" -Destination "$pakFolder/zAdvancedCustomizationColors_99_P.$ext" -Force
 }
 if (@(Get-ChildItem $package -File -Recurse).Count -ne 7){throw 'Unexpected archive contents'}
-Compress-Archive -Path $package -DestinationPath "$dist/AdvancedCustomizationColors-3.0.2-local.zip" -Force
+Compress-Archive -Path $package -DestinationPath "$dist/AdvancedCustomizationColors-3.1.0-local.zip" -Force

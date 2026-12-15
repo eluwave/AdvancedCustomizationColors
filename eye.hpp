@@ -14,9 +14,15 @@ namespace eye {
     static_assert(sizeof(Entry)==40 && offsetof(Entry,palette)==24 && sizeof(Entries)==16);
 
     struct Row { const char* uid; const char* palette; const wchar_t* Labels::*label; int category,part; };
+    inline constexpr char nailId[]="ACC_NailsColor";
     inline constexpr Row rows[]={
         {"ACC_EyeMakeupColor","EyeMakeup00",&Labels::makeup,6,6},
         {"ACC_EyeWhitesColor","EyeWhites00",&Labels::whites,6,7},
+        {"ACC_RightWhitesColor","RightWhites00",&Labels::rightWhites,6,8},
+        {"ACC_LeftIrisColor","LeftIris00",&Labels::leftIris,6,9},
+        {"ACC_RightIrisColor","RightIris00",&Labels::rightIris,6,10},
+        {"ACC_LashesColor","Lashes00",&Labels::lashes,6,11},
+        {nailId,"Nails00",&Labels::nails,6,6},
     };
 
     // The game's row builder copies this view immediately. Restrict its search

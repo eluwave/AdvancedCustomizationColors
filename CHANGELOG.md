@@ -1,3 +1,13 @@
+# AdvancedCustomizationColors 3.1.0
+
+- Choose separate colors for the whites of each eye.
+- Added a second iris color for each eye, so you can create two-tone irises.
+- Added eyelash colors for both genders and fingernail polish for female characters. Nail color now persists after leaving customization.
+- Added translations for the new options in all 11 supported languages.
+- Pressing Enter now moves the checkmark to the confirmed color without closing the palette.
+- Fixed an issue that prevented the expanded palette from loading on some systems.
+- Restored the original pink hair of the NPC "Kureha?" without removing any hairstyles.
+
 # AdvancedCustomizationColors 3.0.2
 
 - Restored the character height display in the customization menu.
